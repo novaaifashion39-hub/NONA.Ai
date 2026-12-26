@@ -1,0 +1,34 @@
+# Builds an installable test APK. Start it from the Actions tab with "Run workflow".
+# The APK is signed with a debug key: fine for testing on your phone, not for the Play Store.
+name: Android APK
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      # Lets you upload the project from a phone as one file.
+      - run: if [ -f nova-ai.zip ]; then unzip -oq nova-ai.zip && cp -r nova-ai/. . && rm -rf nova-ai nova-ai.zip; fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx expo prebuild --platform android --no-install
+      - run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+        working-directory: android
+        env:
+          NODE_ENV: production
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nova-ai-apk
+          path: android/app/build/outputs/apk/release/*.apk
